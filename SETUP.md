@@ -10,14 +10,65 @@
 
 ---
 
-## 1. Supabase backend
+## 1. Supabase backend (Block A)
 
-1. Go to [supabase.com](https://supabase.com) and create a new project.
-2. In the SQL Editor, run the contents of `supabase/migrations/001_initial_schema.sql`.
-3. Copy your **Project URL** and **anon public key** from Settings → API.
-4. Open `src/services/supabase.ts` and replace `YOUR_PROJECT_REF` and `YOUR_ANON_KEY`.
+1. Go to [supabase.com](https://supabase.com) and create a new project (or open an existing one).
+2. **Project URL:** Dashboard **Project overview** shows **Project URL** (or **Settings → API → Project URL**). Copy `https://xxxx.supabase.co`.
+3. **Public API key:** **Settings → API → Project API keys.** Use exactly **one** of:
+   - **anon `public`** (JWT starting with `eyJ…`) → set **`SUPABASE_ANON_KEY`** in `.env`, or
+   - **publishable** (`sb_publishable_…`, used in newer “Connect” wizards) → set **`SUPABASE_PUBLISHABLE_KEY`** in `.env`.
+
+   Same role for `@supabase/supabase-js`; do **not** use **service_role** in the app.
+
+4. From the repo root, copy env template and paste your values:
+   ```bash
+   cp .env.example .env
+   ```
+   Edit `.env`: set **`SUPABASE_URL`** from step 2, then **`SUPABASE_ANON_KEY`** *or* **`SUPABASE_PUBLISHABLE_KEY`** from step 3. **Never commit `.env`** (it is gitignored).
+5. **Database schema:** In **SQL Editor**, paste and run the full contents of [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql), then execute.
+
+### Dashboard “Last Migration: No migrations”
+
+That line refers to **CLI-managed migrations** (`supabase migration`). If you applied `001_initial_schema.sql` manually in the SQL Editor, your tables still exist — the dashboard just does not show a CLI migration record. Confirm under **Table Editor** that `profiles` and `blocked_apps` appear.
+
+### Optional: insert test rows (API, same as the app)
+
+Your tables use **RLS**: anonymous REST calls cannot insert. The app signs in first, then writes `blocked_apps`.
+
+From your machine (with `.env` configured):
+
+```bash
+npm run seed:test-data
+```
+
+This script: **signs up** a throwaway user (trigger creates **`profiles`**), **signs in**, then **POSTs** one row to **`blocked_apps`**.
+
+If sign-in fails with **Email not confirmed**, either:
+
+- **Authentication → Providers → Email**: turn off **Confirm email** for local dev, or  
+- **Authentication → Users**: open the user → **Confirm** / verify, then run the script again.
+
+Supabase may **rate-limit** signup emails if you run it many times; wait a few minutes or use the dashboard to add a user manually (see below).
+
+### Manual test data (dashboard only)
+
+1. **Authentication → Users** → **Add user** (email + password). Confirm the user if your project requires it.  
+2. **Table Editor → `profiles`** — should show a row for that user (created by the `handle_new_user` trigger).  
+3. **Table Editor → `blocked_apps`** → **Insert** — set **`user_id`** to that user’s UUID, **`device_id`** e.g. `manual-test`, **`platform`** `ios` or `android`, plus **`app_identifier`** / **`app_display_name`**.
+
+### Verify the connection
+
+1. Restart Metro so `.env` is picked up: `npx react-native start --reset-cache`.
+2. Run the app and watch Metro logs: you should see **`[SocialLimit] Supabase: Connected (200)`** when `.env` is valid. If you see the placeholder warning or ping failure, fix `.env` or paths.
+3. Optional: **SQL Editor** → `select now();` — confirms the database responds.
+4. Optional: **Authentication → Users** — sign up once from the app and confirm a user row appears.
+
+### Supabase / Realtime: `Cannot assign to property 'protocol'`
+
+Hermes makes `URL.protocol` read-only; Supabase Realtime adjusts the URL for WebSockets and needs a browser-like `URL`. The app loads **`react-native-url-polyfill`** first in [`index.js`](index.js). If you still see this error, ensure nothing imports `./src/services/supabase` before that polyfill runs.
 
 ---
+
 
 ## 2. Install JS dependencies
 

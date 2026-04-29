@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {signUp} from '../services/auth';
+import {syncSessionToStore} from '../services/authSession';
 import {useAppStore} from '../store/useAppStore';
 import {FRONTEND_DEMO_MODE, MOCK_USER} from '../mock/data';
 import {Colors, Radius, Shadow, Spacing} from '../theme';
@@ -28,7 +29,7 @@ export function SignUpScreen({navigation}: Props) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
-  const {setSession, setProfile} = useAppStore();
+  const {setProfile} = useAppStore();
 
   async function handleSignUp() {
     if (!name.trim() || !email.trim() || !password) {
@@ -53,7 +54,15 @@ export function SignUpScreen({navigation}: Props) {
     setLoading(true);
     try {
       const data = await signUp(email.trim(), password, name.trim());
-      setSession(data.session);
+      if (!data.session) {
+        Alert.alert(
+          'Confirm your email',
+          'We sent a verification link. After confirming, sign in to continue setup.',
+        );
+        navigation.navigate('SignIn');
+        return;
+      }
+      await syncSessionToStore(data.session);
       navigation.replace('GoalSetup');
     } catch (err: any) {
       Alert.alert('Sign Up Failed', err.message ?? 'Unknown error');

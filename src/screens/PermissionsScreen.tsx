@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useAppStore} from '../store/useAppStore';
+import {setOnboardingComplete} from '../services/onboardingStorage';
 import {FRONTEND_DEMO_MODE} from '../mock/data';
 import {Colors, Radius, Shadow, Spacing} from '../theme';
 import type {RootStackParamList} from '../types';
@@ -20,7 +21,7 @@ type PermStatus = 'idle' | 'granted' | 'denied';
 export function PermissionsScreen({navigation}: Props) {
   const [healthStatus, setHealthStatus] = useState<PermStatus>('idle');
   const [screenTimeStatus, setScreenTimeStatus] = useState<PermStatus>('idle');
-  const {setSetupComplete} = useAppStore();
+  const {setSetupComplete, session} = useAppStore();
 
   async function requestHealth() {
     if (FRONTEND_DEMO_MODE) {
@@ -42,9 +43,11 @@ export function PermissionsScreen({navigation}: Props) {
     setScreenTimeStatus(granted ? 'granted' : 'denied');
   }
 
-  function handleDone() {
+  async function handleDone() {
+    if (!FRONTEND_DEMO_MODE && session?.user?.id) {
+      await setOnboardingComplete(session.user.id);
+    }
     setSetupComplete(true);
-    // Navigator auto-switches to MainTabs when setupComplete becomes true.
   }
 
   const statusIcon = (s: PermStatus) =>

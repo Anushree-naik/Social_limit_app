@@ -12,6 +12,9 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {useAppStore} from '../store/useAppStore';
+import {FRONTEND_DEMO_MODE} from '../mock/data';
+import {updateStepGoal} from '../services/auth';
+import {removeBlockedApp} from '../services/blockedApps';
 import {GOAL_PRESETS, type GoalPreset, type RootStackParamList} from '../types';
 import {Colors, Spacing, Radius, Shadow} from '../theme';
 
@@ -26,13 +29,20 @@ const GOAL_META: Record<GoalPreset, {label: string; emoji: string}> = {
 
 export function AddScreen() {
   const rootNav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const {profile, blockedApps, setProfile, setBlockedApps} = useAppStore();
+  const {profile, session, blockedApps, setProfile, setBlockedApps} = useAppStore();
   const [showGoalPicker, setShowGoalPicker] = useState(false);
 
   const currentGoal = profile?.daily_step_goal;
 
-  function handleGoalSelect(goal: GoalPreset) {
+  async function handleGoalSelect(goal: GoalPreset) {
     if (!profile) {return;}
+    if (!FRONTEND_DEMO_MODE && session?.user?.id) {
+      try {
+        await updateStepGoal(session.user.id, goal);
+      } catch (e) {
+        console.warn('[SocialLimit] updateStepGoal', e);
+      }
+    }
     setProfile({...profile, daily_step_goal: goal});
     setShowGoalPicker(false);
   }
@@ -40,9 +50,20 @@ export function AddScreen() {
   function removeApp(appId: string) {
     Alert.alert('Remove app?', 'This app will no longer be limited.', [
       {text: 'Cancel', style: 'cancel'},
-      {text: 'Remove', style: 'destructive', onPress: () => {
-        setBlockedApps(blockedApps.filter(a => a.id !== appId));
-      }},
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          if (!FRONTEND_DEMO_MODE && session?.user?.id) {
+            try {
+              await removeBlockedApp(appId);
+            } catch (e) {
+              console.warn('[SocialLimit] removeBlockedApp', e);
+            }
+          }
+          setBlockedApps(blockedApps.filter(a => a.id !== appId));
+        },
+      },
     ]);
   }
 
