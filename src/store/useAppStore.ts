@@ -11,6 +11,8 @@ interface AppState {
   lockState: LockState;
   /** True once the user has completed onboarding (setup complete flag). */
   setupComplete: boolean;
+  /** False until first Supabase getSession + sync (skipped in demo mode). */
+  authHydrated: boolean;
 
   setSession: (session: Session | null) => void;
   setProfile: (profile: UserProfile | null) => void;
@@ -19,6 +21,7 @@ interface AppState {
   setProgress: (progress: DailyProgress) => void;
   setLockState: (state: LockState) => void;
   setSetupComplete: (v: boolean) => void;
+  setAuthHydrated: (v: boolean) => void;
   reset: () => void;
 }
 
@@ -30,6 +33,7 @@ const initialState = {
   progress: null,
   lockState: 'LOCKED' as LockState,
   setupComplete: false,
+  authHydrated: false,
 };
 
 export const useAppStore = create<AppState>(set => ({
@@ -46,5 +50,10 @@ export const useAppStore = create<AppState>(set => ({
     }),
   setLockState: lockState => set({lockState}),
   setSetupComplete: setupComplete => set({setupComplete}),
-  reset: () => set(initialState),
+  setAuthHydrated: authHydrated => set({authHydrated}),
+  reset: () =>
+    set({
+      ...initialState,
+      authHydrated: true,
+    }),
 }));

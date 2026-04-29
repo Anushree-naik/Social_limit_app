@@ -9,10 +9,12 @@ import {
   ActivityIndicator,
   TextInput,
   StatusBar,
+  Alert,
 } from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useAppStore} from '../store/useAppStore';
 import {FRONTEND_DEMO_MODE} from '../mock/data';
+import {getBlockedApps, replaceBlockedApps} from '../services/blockedApps';
 import {Colors, Radius, Shadow, Spacing} from '../theme';
 import type {RootStackParamList, BlockedApp} from '../types';
 
@@ -46,7 +48,7 @@ export function AppSelectionScreen({navigation, route}: Props) {
   const mode = route.params?.mode ?? 'setup';
   const isEdit = mode === 'edit';
 
-  const {blockedApps, setBlockedApps, profile} = useAppStore();
+  const {blockedApps, setBlockedApps, profile, session, deviceId} = useAppStore();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -102,25 +104,28 @@ export function AppSelectionScreen({navigation, route}: Props) {
       return;
     }
 
-    // Production: replaceBlockedApps via Supabase
+    const userId = session?.user?.id ?? profile?.id;
+    if (!userId || !deviceId) {
+      Alert.alert('Not ready', 'Sign in again, then retry.');
+      return;
+    }
+
     setLoading(true);
     try {
-      const apps: BlockedApp[] = POPULAR_APPS.filter(a => selected.has(a.id)).map((a, i) => ({
-        id: String(i),
-        device_id: 'mock-device',
-        user_id: profile?.id ?? '',
-        platform: 'ios' as const,
-        app_identifier: a.identifier,
-        app_display_name: a.name,
-        app_icon_url: null,
-        created_at: new Date().toISOString(),
+      const rows = POPULAR_APPS.filter(a => selected.has(a.id)).map(a => ({
+        appIdentifier: a.identifier,
+        appDisplayName: a.name,
       }));
+      await replaceBlockedApps(userId, deviceId, rows);
+      const apps = await getBlockedApps(userId, deviceId);
       setBlockedApps(apps);
       if (isEdit) {
         navigation.goBack();
       } else {
         navigation.replace('Permissions');
       }
+    } catch (e: any) {
+      Alert.alert('Could not save apps', e?.message ?? 'Unknown error');
     } finally {
       setLoading(false);
     }

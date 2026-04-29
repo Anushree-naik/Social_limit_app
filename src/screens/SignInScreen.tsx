@@ -13,7 +13,8 @@ import {
   StatusBar,
 } from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {signIn, getProfile} from '../services/auth';
+import {signIn} from '../services/auth';
+import {syncSessionToStore} from '../services/authSession';
 import {useAppStore} from '../store/useAppStore';
 import {FRONTEND_DEMO_MODE, MOCK_USER, MOCK_PROGRESS, MOCK_BLOCKED_APPS} from '../mock/data';
 import {Colors, Radius, Shadow, Spacing} from '../theme';
@@ -25,7 +26,7 @@ export function SignInScreen({navigation}: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const {setSession, setProfile, setProgress, setBlockedApps, setSetupComplete} = useAppStore();
+  const {setProfile, setProgress, setBlockedApps, setSetupComplete} = useAppStore();
 
   async function handleSignIn() {
     if (!email.trim() || !password) {
@@ -44,11 +45,16 @@ export function SignInScreen({navigation}: Props) {
     setLoading(true);
     try {
       const data = await signIn(email.trim(), password);
-      setSession(data.session);
-      if (data.user) {
-        const profile = await getProfile(data.user.id);
-        setProfile(profile);
-        setSetupComplete(true);
+      if (!data.session) {
+        Alert.alert(
+          'Confirm your email',
+          'Check your inbox to verify your account, then sign in again.',
+        );
+        return;
+      }
+      await syncSessionToStore(data.session);
+      if (!useAppStore.getState().setupComplete) {
+        navigation.replace('GoalSetup');
       }
     } catch (err: any) {
       Alert.alert('Sign In Failed', err.message ?? 'Unknown error');

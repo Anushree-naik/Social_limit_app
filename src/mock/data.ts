@@ -1,7 +1,8 @@
 import type {UserProfile, BlockedApp, DailyProgress, GoalPreset} from '../types';
+import {isSupabaseConfigured} from '../services/supabase';
 
-/** Set to false when connecting the real Supabase + HealthKit backend. */
-export const FRONTEND_DEMO_MODE = true;
+/** Mock shortcuts when `.env` is missing or still has placeholders. */
+export const FRONTEND_DEMO_MODE = !isSupabaseConfigured();
 
 export const MOCK_USER: UserProfile = {
   id: 'mock-user-001',

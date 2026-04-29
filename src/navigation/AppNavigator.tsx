@@ -1,5 +1,5 @@
 import React from 'react';
-import {View, Text, TouchableOpacity, StyleSheet, Platform} from 'react-native';
+import {View, Text, TouchableOpacity, StyleSheet, Platform, ActivityIndicator} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
@@ -233,10 +233,30 @@ function MainTabNavigator() {
 
 export function AppNavigator() {
   const setupComplete = useAppStore(s => s.setupComplete);
+  const authHydrated = useAppStore(s => s.authHydrated);
+  const session = useAppStore(s => s.session);
+  const blockedApps = useAppStore(s => s.blockedApps);
+
+  const onboardingInitialRoute =
+    session && blockedApps.length > 0
+      ? 'Permissions'
+      : session
+        ? 'GoalSetup'
+        : 'Welcome';
+
+  if (!authHydrated) {
+    return (
+      <View style={{flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.bg}}>
+        <ActivityIndicator size="large" color={Colors.primary} />
+      </View>
+    );
+  }
 
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{headerShown: false, animation: 'fade'}}>
+      <Stack.Navigator
+        screenOptions={{headerShown: false, animation: 'fade'}}
+        initialRouteName={setupComplete ? 'MainTabs' : onboardingInitialRoute}>
         {!setupComplete ? (
           <>
             <Stack.Screen name="Welcome" component={WelcomeScreen} />

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useAppStore} from '../store/useAppStore';
+import {signOut, updateStepGoal} from '../services/auth';
 import {GOAL_PRESETS, type GoalPreset} from '../types';
 import {FRONTEND_DEMO_MODE} from '../mock/data';
 import {Colors, Spacing, Radius, Shadow} from '../theme';
@@ -26,7 +27,7 @@ const GOAL_META: Record<GoalPreset, {label: string; emoji: string}> = {
 const VERSION = '0.1.0 (frontend preview)';
 
 export function SettingsScreen() {
-  const {profile, setProfile, reset, setSetupComplete} = useAppStore();
+  const {profile, session, setProfile, reset, setSetupComplete} = useAppStore();
   const [showGoalPicker, setShowGoalPicker] = useState(false);
 
   const displayName = profile?.display_name ?? 'Walker';
@@ -38,14 +39,20 @@ export function SettingsScreen() {
     .toUpperCase()
     .slice(0, 2);
 
-  function handleGoalSelect(goal: GoalPreset) {
+  async function handleGoalSelect(goal: GoalPreset) {
     if (!profile) {return;}
     if (FRONTEND_DEMO_MODE) {
       setProfile({...profile, daily_step_goal: goal});
       setShowGoalPicker(false);
       return;
     }
-    // Production: call updateStepGoal(session.user.id, goal)
+    if (session?.user?.id) {
+      try {
+        await updateStepGoal(session.user.id, goal);
+      } catch (e) {
+        console.warn('[SocialLimit] updateStepGoal', e);
+      }
+    }
     setProfile({...profile, daily_step_goal: goal});
     setShowGoalPicker(false);
   }
@@ -56,7 +63,14 @@ export function SettingsScreen() {
       {
         text: 'Sign Out',
         style: 'destructive',
-        onPress: () => {
+        onPress: async () => {
+          if (!FRONTEND_DEMO_MODE) {
+            try {
+              await signOut();
+            } catch (e) {
+              console.warn('[SocialLimit] signOut', e);
+            }
+          }
           reset();
           setSetupComplete(false);
         },
